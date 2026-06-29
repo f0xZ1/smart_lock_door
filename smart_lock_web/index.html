@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Lock - Dashboard</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f2f5;
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh; margin: 0;
+        }
+        .container {
+            background-color: white; padding: 40px; border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            width: 100%; max-width: 400px; text-align: center;
+        }
+        h2 { color: #333; margin-bottom: 20px; }
+        input {
+            width: 100%; padding: 12px; margin: 10px 0;
+            border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box;
+            font-size: 16px;
+        }
+        button {
+            width: 100%; padding: 12px; background-color: #1877f2; color: white;
+            border: none; border-radius: 5px; font-size: 16px; font-weight: bold;
+            cursor: pointer; margin-top: 10px; transition: 0.2s;
+        }
+        button:hover { filter: brightness(0.9); }
+        .btn-register { background-color: #42b72a; margin-top: 15px; }
+        #message { margin-top: 15px; color: red; font-size: 14px; }
+        
+        /* Dashboard Styles */
+        #dashboard-section { display: none; }
+        #auth-section { display: block; }
+        .status-box { background: #e7f3ff; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
+        .btn-open { background-color: #ff9800; font-size: 20px; padding: 15px; margin-bottom: 20px; }
+        .btn-logout { background-color: #dc3545; margin-top: 20px; }
+        .divider { border-top: 1px solid #eee; margin: 20px 0; padding-top: 20px; }
+    </style>
+</head>
+<body>
+
+    <div class="container" id="auth-section">
+        <h2>HỆ THỐNG SMART LOCK</h2>
+        <input type="email" id="email" placeholder="Nhập Email của bạn" required>
+        <input type="password" id="password" placeholder="Nhập Mật khẩu" required>
+        <button onclick="login()">Đăng Nhập</button>
+        <button class="btn-register" onclick="register()">Tạo Tài Khoản Mới</button>
+        <div id="message"></div>
+    </div>
+
+    <div class="container" id="dashboard-section">
+        <h2>BẢNG ĐIỀU KHIỂN</h2>
+        
+        <div class="status-box">
+            <p style="margin: 0; color: #1877f2; font-weight: bold;">
+                Trạng thái: <span id="lock-status">Đang kết nối...</span>
+            </p>
+        </div>
+
+        <button class="btn-open" onclick="openDoor()">🔓 MỞ CỬA NGAY</button>
+
+        <div class="divider">
+            <h3 style="margin-top: 0; font-size: 18px; color: #555;">Đổi Mật Khẩu (Keypad)</h3>
+            <input type="number" id="new-pin" placeholder="Nhập PIN mới (4 số)" pattern="\d{4}" maxlength="4">
+            <button style="background-color: #17a2b8;" onclick="changePin()">Cập Nhật Mật Khẩu</button>
+        </div>
+
+        <button class="btn-logout" onclick="logout()">Đăng Xuất</button>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <script>
+        // --- 1. KHỞI TẠO FIREBASE ---
+        // !!! BẠN HÃY DÁN ĐOẠN firebaseConfig CỦA BẠN VÀO DƯỚI ĐÂY !!!
+        // Your web app's Firebase configuration
+  const firebaseConfig = {
+    apiKey: "AIzaSyCcIVxCfsvAa88dXB_3Y8PlDn6JrkvhFoM",
+    authDomain: "smartlock-iot102.firebaseapp.com",
+    databaseURL: "https://smartlock-iot102-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "smartlock-iot102",
+    storageBucket: "smartlock-iot102.firebasestorage.app",
+    messagingSenderId: "1058229768422",
+    appId: "1:1058229768422:web:bc4584f87396bcbb9f6b27"
+  };
+        firebase.initializeApp(firebaseConfig);
+
+        // --- 2. KHAI BÁO BIẾN ---
+        const auth = firebase.auth();
+        const database = firebase.database();
+        const DEVICE_ID = "LOCK_01"; // ID định danh cho ổ khóa cứng của bạn
+
+        // --- 3. LOGIC AUTH (Đăng nhập / Đăng xuất) ---
+        function register() {
+            auth.createUserWithEmailAndPassword(document.getElementById('email').value, document.getElementById('password').value)
+                .catch(err => document.getElementById('message').innerText = "Lỗi: " + err.message);
+        }
+
+        function login() {
+            auth.signInWithEmailAndPassword(document.getElementById('email').value, document.getElementById('password').value)
+                .catch(err => document.getElementById('message').innerText = "Sai email hoặc mật khẩu!");
+        }
+
+        function logout() { auth.signOut(); }
+
+        auth.onAuthStateChanged((user) => {
+            if (user) {
+                document.getElementById('auth-section').style.display = 'none';
+                document.getElementById('dashboard-section').style.display = 'block';
+                // Thiết lập PIN mặc định khi có user đăng nhập lần đầu
+                database.ref('Locks/' + DEVICE_ID + '/Passcode').once('value').then(snapshot => {
+                    if(!snapshot.exists()) database.ref('Locks/' + DEVICE_ID).update({ Passcode: "1234", Command: "LOCKED" });
+                });
+            } else {
+                document.getElementById('auth-section').style.display = 'block';
+                document.getElementById('dashboard-section').style.display = 'none';
+            }
+        });
+
+        // --- 4. LOGIC ĐIỀU KHIỂN KHOÁ (DATABASE) ---
+        
+        // Nút MỞ CỬA: Ghi đè thẳng 1 chuỗi String (UNLOCK) lên Database
+        function openDoor() {
+            database.ref('Locks/' + DEVICE_ID + '/Command').set("UNLOCK").then(() => {
+                alert("Đã phát lệnh mở cửa thành công!");
+            });
+        }
+
+        // Đổi MẬT KHẨU: Ghi đè thẳng 1 chuỗi String (Passcode) lên Database
+        function changePin() {
+            const newPin = document.getElementById('new-pin').value;
+            if (newPin.length === 4 && !isNaN(newPin)) {
+                database.ref('Locks/' + DEVICE_ID + '/Passcode').set(newPin).then(() => {
+                    alert("Cập nhật mật khẩu mới thành công!");
+                    document.getElementById('new-pin').value = '';
+                });
+            } else {
+                alert("Vui lòng nhập đúng 4 chữ số!");
+            }
+        }
+
+        // LẮNG NGHE TRẠNG THÁI REAL-TIME: Web sẽ thay đổi chữ khi ổ khóa báo trạng thái lên
+        database.ref('Locks/' + DEVICE_ID + '/Command').on('value', (snapshot) => {
+            const status = snapshot.val();
+            const statusEl = document.getElementById('lock-status');
+            if (status === "UNLOCK") {
+                statusEl.innerText = "ĐANG MỞ CỬA...";
+                statusEl.style.color = "orange";
+            } else {
+                statusEl.innerText = "Đã khóa an toàn";
+                statusEl.style.color = "green";
+            }
+        });
+    </script>
+</body>
+</html>
