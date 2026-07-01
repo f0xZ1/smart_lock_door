@@ -4,106 +4,297 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Smart Lock - Dashboard</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    
     <style>
+        /* Tùy chỉnh biến màu sắc Tech-Blue */
+        :root {
+            --bg-color: #0b1120;
+            --card-bg: #151e32;
+            --border-color: #2a3b5c;
+            --primary-cyan: #00f2fe;
+            --primary-blue: #4facfe;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --danger: #ef4444;
+            --success: #10b981;
+            --warning: #f59e0b;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #f0f2f5;
-            display: flex; justify-content: center; align-items: center;
-            height: 100vh; margin: 0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-image: radial-gradient(circle at 50% -20%, #1a2a47, var(--bg-color));
         }
-        .container {
-            background-color: white; padding: 40px; border-radius: 10px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-            width: 100%; max-width: 400px; text-align: center;
+
+        /* KHUNG ĐĂNG NHẬP */
+        .auth-container {
+            background: var(--card-bg);
+            padding: 40px;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
         }
-        h2 { color: #333; margin-bottom: 20px; }
-        input {
-            width: 100%; padding: 12px; margin: 10px 0;
-            border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box;
+
+        .auth-container h2 {
+            margin-bottom: 25px;
+            font-size: 24px;
+            background: -webkit-linear-gradient(0deg, var(--primary-cyan), var(--primary-blue));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: 1px;
+        }
+
+        /* DASHBOARD - LƯỚI NGANG */
+        .dashboard-container {
+            width: 100%;
+            max-width: 1200px;
+            padding: 20px;
+            display: none; /* Ẩn cho đến khi đăng nhập */
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .header h1 {
+            font-size: 22px;
+            font-weight: 600;
+            letter-spacing: 2px;
+            color: var(--primary-cyan);
+        }
+
+        /* Lưới chia 3 cột */
+        .grid-layout {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 25px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            padding: 25px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .card h3 {
             font-size: 16px;
+            color: var(--text-muted);
+            margin-bottom: 20px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
         }
+
+        /* INPUT & BUTTONS */
+        input {
+            width: 100%;
+            background: rgba(0,0,0,0.2);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 12px 15px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-size: 15px;
+            outline: none;
+            transition: 0.3s;
+        }
+        input:focus { border-color: var(--primary-cyan); box-shadow: 0 0 8px rgba(0, 242, 254, 0.2); }
+
         button {
-            width: 100%; padding: 12px; background-color: #1877f2; color: white;
-            border: none; border-radius: 5px; font-size: 16px; font-weight: bold;
-            cursor: pointer; margin-top: 10px; transition: 0.2s;
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            color: #fff;
+            text-transform: uppercase;
+            letter-spacing: 1px;
         }
-        button:hover { filter: brightness(0.9); }
-        .btn-register { background-color: #42b72a; margin-top: 15px; }
-        #message { margin-top: 15px; color: red; font-size: 14px; }
+
+        .btn-login { background: linear-gradient(90deg, var(--primary-blue), var(--primary-cyan)); margin-top: 10px;}
+        .btn-login:hover { box-shadow: 0 0 15px rgba(0, 242, 254, 0.4); transform: translateY(-1px); }
+
+        .btn-logout { background: transparent; border: 1px solid var(--danger); color: var(--danger); width: auto; padding: 8px 20px; font-size: 13px;}
+        .btn-logout:hover { background: var(--danger); color: #fff; box-shadow: 0 0 10px rgba(239, 68, 68, 0.3); }
+
+        .btn-unlock {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            font-size: 18px;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(245, 158, 11, 0.3);
+            margin-top: auto;
+        }
+        .btn-unlock:hover { box-shadow: 0 0 25px rgba(245, 158, 11, 0.6); transform: translateY(-2px); }
+
+        .btn-action { background: #1e293b; border: 1px solid var(--border-color); color: var(--text-main); }
+        .btn-action:hover { border-color: var(--primary-cyan); color: var(--primary-cyan); }
         
-        /* Dashboard Styles */
-        #dashboard-section { display: none; }
-        #auth-section { display: block; }
-        .status-box { background: #e7f3ff; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
-        .btn-open { background-color: #ff9800; font-size: 20px; padding: 15px; margin-bottom: 20px; }
-        .btn-logout { background-color: #dc3545; margin-top: 20px; }
-        .divider { border-top: 1px solid #eee; margin: 20px 0; padding-top: 20px; }
+        .btn-danger { background: rgba(239, 68, 68, 0.1); border: 1px solid var(--danger); color: var(--danger); }
+        .btn-danger:hover { background: var(--danger); color: #fff; }
+
+        .flex-row { display: flex; gap: 10px; }
+
+        /* TRẠNG THÁI KHÓA */
+        .status-display {
+            text-align: center;
+            padding: 30px 0;
+            margin-bottom: 20px;
+        }
+        .status-text {
+            font-size: 28px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            text-shadow: 0 0 10px rgba(16, 185, 129, 0.4);
+            color: var(--success);
+            transition: 0.3s;
+        }
+
+        /* LỊCH SỬ LOGS */
+        .log-box {
+            background: rgba(0,0,0,0.3);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            height: 280px;
+            overflow-y: auto;
+            padding: 10px;
+            font-family: 'Consolas', 'Courier New', monospace; /* Font kiểu code */
+            font-size: 13px;
+        }
+        
+        .log-item {
+            padding: 8px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            color: var(--text-muted);
+            display: flex;
+            gap: 10px;
+        }
+        .log-item:first-child { color: var(--text-main); font-weight: bold; background: rgba(0, 242, 254, 0.05); }
+        .log-time { color: var(--primary-cyan); min-width: 140px; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--primary-cyan); }
     </style>
 </head>
 <body>
 
-    <div class="container" id="auth-section">
-        <h2>HỆ THỐNG SMART LOCK</h2>
-        <input type="email" id="email" placeholder="Nhập Email của bạn" required>
-        <input type="password" id="password" placeholder="Nhập Mật khẩu" required>
-        <button onclick="login()">Đăng Nhập</button>
-        <button class="btn-register" onclick="register()">Tạo Tài Khoản Mới</button>
-        <div id="message"></div>
+    <div class="auth-container" id="auth-section">
+        <h2>Smart Lock - LOGIN</h2>
+        <input type="email" id="email" placeholder="Email Address">
+        <input type="password" id="password" placeholder="Password">
+        <button class="btn-login" onclick="login()">Truy cập Hệ thống</button>
+        <p id="error-msg" style="color: var(--danger); display: none; margin-top: 15px; font-size: 14px;"></p>
     </div>
 
-    <div class="container" id="dashboard-section">
-        <h2>BẢNG ĐIỀU KHIỂN</h2>
+    <div class="dashboard-container" id="dashboard-section">
         
-        <div class="status-box">
-            <p style="margin: 0; color: #1877f2; font-weight: bold;">
-                Trạng thái: <span id="lock-status">Đang kết nối...</span>
-            </p>
+        <div class="header">
+            <h1>SMART LOCK <span style="color:var(--text-muted); font-weight:300;">// CONTROL PANEL</span></h1>
+            <button class="btn-logout" onclick="logout()">[ Đăng Xuất ]</button>
         </div>
 
-        <button class="btn-open" onclick="openDoor()">🔓 MỞ CỬA NGAY</button>
+        <div class="grid-layout">
+            
+            <div class="card">
+                <h3>⚡ Trạng thái Hệ thống</h3>
+                <div class="status-display">
+                    <div class="status-text" id="lock-status">ĐANG TẢI...</div>
+                </div>
+                <button class="btn-unlock" onclick="openDoor()">MỞ CỬA TỪ XA</button>
+            </div>
 
-        <div class="divider">
-            <h3 style="margin-top: 0; font-size: 18px; color: #555;">Đổi Mật Khẩu (Keypad)</h3>
-            <input type="number" id="new-pin" placeholder="Nhập PIN mới (4 số)" pattern="\d{4}" maxlength="4">
-            <button style="background-color: #17a2b8;" onclick="changePin()">Cập Nhật Mật Khẩu</button>
+            <div class="card">
+                <h3>⚙️ Cấu hình Bảo mật</h3>
+                
+                <div style="margin-bottom: 25px;">
+                    <label style="font-size: 12px; color: var(--text-muted); margin-bottom: 5px; display: block;">MẬT KHẨU KEYPAD (4 SỐ)</label>
+                    <div class="flex-row">
+                        <input type="number" id="new-pin" placeholder="****" style="margin-bottom: 0;">
+                        <button class="btn-action" style="width: auto; padding: 0 20px;" onclick="changePin()">Cập Nhật</button>
+                    </div>
+                </div>
+
+                <hr style="border-color: var(--border-color); margin-bottom: 25px;">
+
+                <div>
+                    <label style="font-size: 12px; color: var(--text-muted); margin-bottom: 5px; display: block;">QUẢN LÝ VÂN TAY (ID: 1-127)</label>
+                    <input type="number" id="finger-id" placeholder="Nhập ID...">
+                    <div class="flex-row">
+                        <button class="btn-action" onclick="addFinger()">+ Thêm</button>
+                        <button class="btn-danger" onclick="deleteFinger()">- Xóa</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card" style="grid-column: span 1;">
+                <h3>📝 Nhật ký Truy cập (Logs)</h3>
+                <div class="log-box" id="history-log">
+                    </div>
+            </div>
+
         </div>
-
-        <button class="btn-logout" onclick="logout()">Đăng Xuất</button>
     </div>
-
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 
     <script>
-        // --- 1. KHỞI TẠO FIREBASE ---
-        // !!! BẠN HÃY DÁN ĐOẠN firebaseConfig CỦA BẠN VÀO DƯỚI ĐÂY !!!
-        // Your web app's Firebase configuration
-  const firebaseConfig = {
-    apiKey: "AIzaSyCcIVxCfsvAa88dXB_3Y8PlDn6JrkvhFoM",
-    authDomain: "smartlock-iot102.firebaseapp.com",
-    databaseURL: "https://smartlock-iot102-default-rtdb.asia-southeast1.firebasedatabase.app",
-    projectId: "smartlock-iot102",
-    storageBucket: "smartlock-iot102.firebasestorage.app",
-    messagingSenderId: "1058229768422",
-    appId: "1:1058229768422:web:bc4584f87396bcbb9f6b27"
-  };
-        firebase.initializeApp(firebaseConfig);
+        // ==========================================
+        // DÁN FIREBASE CONFIG CỦA BẠN VÀO ĐÂY
+        // ==========================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyCcIVxCfsvAa88dXB_3Y8PlDn6JrkvhFoM",
+            authDomain: "smartlock-iot102.firebaseapp.com",
+            databaseURL: "https://smartlock-iot102-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "smartlock-iot102",
+            storageBucket: "smartlock-iot102.firebasestorage.app",
+            messagingSenderId: "1058229768422",
+            appId: "1:1058229768422:web:bc4584f87396bcbb9f6b27"
+        };
 
-        // --- 2. KHAI BÁO BIẾN ---
+        const DEVICE_ID = "LOCK_01"; 
+
+        firebase.initializeApp(firebaseConfig);
         const auth = firebase.auth();
         const database = firebase.database();
-        const DEVICE_ID = "LOCK_01"; // ID định danh cho ổ khóa cứng của bạn
 
-        // --- 3. LOGIC AUTH (Đăng nhập / Đăng xuất) ---
-        function register() {
-            auth.createUserWithEmailAndPassword(document.getElementById('email').value, document.getElementById('password').value)
-                .catch(err => document.getElementById('message').innerText = "Lỗi: " + err.message);
-        }
-
+        // --- AUTH LOGIC ---
         function login() {
-            auth.signInWithEmailAndPassword(document.getElementById('email').value, document.getElementById('password').value)
-                .catch(err => document.getElementById('message').innerText = "Sai email hoặc mật khẩu!");
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            auth.signInWithEmailAndPassword(email, password)
+                .catch((error) => {
+                    document.getElementById('error-msg').innerText = "Truy cập bị từ chối. Vui lòng kiểm tra lại.";
+                    document.getElementById('error-msg').style.display = 'block';
+                });
         }
 
         function logout() { auth.signOut(); }
@@ -112,7 +303,6 @@
             if (user) {
                 document.getElementById('auth-section').style.display = 'none';
                 document.getElementById('dashboard-section').style.display = 'block';
-                // Thiết lập PIN mặc định khi có user đăng nhập lần đầu
                 database.ref('Locks/' + DEVICE_ID + '/Passcode').once('value').then(snapshot => {
                     if(!snapshot.exists()) database.ref('Locks/' + DEVICE_ID).update({ Passcode: "1234", Command: "LOCKED" });
                 });
@@ -122,38 +312,93 @@
             }
         });
 
-        // --- 4. LOGIC ĐIỀU KHIỂN KHOÁ (DATABASE) ---
-        
-        // Nút MỞ CỬA: Ghi đè thẳng 1 chuỗi String (UNLOCK) lên Database
+        // --- ACTION LOGIC ---
         function openDoor() {
-            database.ref('Locks/' + DEVICE_ID + '/Command').set("UNLOCK").then(() => {
-                alert("Đã phát lệnh mở cửa thành công!");
-            });
+            database.ref('Locks/' + DEVICE_ID + '/Command').set("UNLOCK");
         }
 
-        // Đổi MẬT KHẨU: Ghi đè thẳng 1 chuỗi String (Passcode) lên Database
         function changePin() {
             const newPin = document.getElementById('new-pin').value;
             if (newPin.length === 4 && !isNaN(newPin)) {
                 database.ref('Locks/' + DEVICE_ID + '/Passcode').set(newPin).then(() => {
-                    alert("Cập nhật mật khẩu mới thành công!");
+                    alert("Cập nhật mật khẩu thành công!");
                     document.getElementById('new-pin').value = '';
                 });
-            } else {
-                alert("Vui lòng nhập đúng 4 chữ số!");
-            }
+            } else { alert("Vui lòng nhập đúng 4 chữ số!"); }
         }
 
-        // LẮNG NGHE TRẠNG THÁI REAL-TIME: Web sẽ thay đổi chữ khi ổ khóa báo trạng thái lên
+        function addFinger() {
+            const id = document.getElementById('finger-id').value;
+            if (id >= 1 && id <= 127) {
+                database.ref('Locks/' + DEVICE_ID + '/Command').set("ADD_FINGER_" + id).then(() => {
+                    alert("HỆ THỐNG ĐÃ SẴN SÀNG: Vui lòng ra trước cửa để quét vân tay!");
+                });
+            } else { alert("ID phải từ 1 đến 127"); }
+        }
+
+        function deleteFinger() {
+            const id = document.getElementById('finger-id').value;
+            if (id >= 1 && id <= 127) {
+                if(confirm("Xác nhận XÓA VĨNH VIỄN vân tay ID " + id + "?")) {
+                    database.ref('Locks/' + DEVICE_ID + '/Command').set("DEL_FINGER_" + id);
+                }
+            } else { alert("ID phải từ 1 đến 127"); }
+        }
+
+        // --- REAL-TIME LISTENERS ---
         database.ref('Locks/' + DEVICE_ID + '/Command').on('value', (snapshot) => {
             const status = snapshot.val();
             const statusEl = document.getElementById('lock-status');
+            
             if (status === "UNLOCK") {
-                statusEl.innerText = "ĐANG MỞ CỬA...";
-                statusEl.style.color = "orange";
+                statusEl.innerText = "ĐANG MỞ...";
+                statusEl.style.color = "var(--warning)";
+                statusEl.style.textShadow = "0 0 10px rgba(245, 158, 11, 0.4)";
+            } else if (status === "LOCKED" || status === "IDLE") {
+                statusEl.innerText = "ĐÃ KHÓA AN TOÀN";
+                statusEl.style.color = "var(--success)";
+                statusEl.style.textShadow = "0 0 10px rgba(16, 185, 129, 0.4)";
+            } else if (status && status.startsWith("ADD_FINGER")) {
+                statusEl.innerText = "CHỜ QUÉT VÂN TAY...";
+                statusEl.style.color = "var(--primary-cyan)";
+                statusEl.style.textShadow = "0 0 10px rgba(0, 242, 254, 0.4)";
+            }
+        });
+
+        database.ref('Locks/' + DEVICE_ID + '/History').limitToLast(30).on('value', (snapshot) => {
+            const historyDiv = document.getElementById('history-log');
+            historyDiv.innerHTML = ""; 
+            
+            if (snapshot.exists()) {
+                const logs = [];
+                snapshot.forEach((child) => { logs.push(child.val()); });
+                
+                logs.reverse().forEach(logItem => {
+                    const parts = logItem.split(" | ");
+                    const timePart = parts[0] ? parts[0] : "";
+                    const actionPart = parts[1] ? parts[1] : logItem;
+
+                    const p = document.createElement('div');
+                    p.className = 'log-item';
+                    
+                    const timeSpan = document.createElement('span');
+                    timeSpan.className = 'log-time';
+                    timeSpan.innerText = "> " + timePart;
+
+                    const actionSpan = document.createElement('span');
+                    actionSpan.innerText = actionPart;
+
+                    if(parts.length > 1) {
+                        p.appendChild(timeSpan);
+                        p.appendChild(actionSpan);
+                    } else {
+                        p.innerText = "> " + logItem;
+                    }
+                    
+                    historyDiv.appendChild(p);
+                });
             } else {
-                statusEl.innerText = "Đã khóa an toàn";
-                statusEl.style.color = "green";
+                historyDiv.innerHTML = "<div class='log-item'>[ System Empty ] Chưa có dữ liệu.</div>";
             }
         });
     </script>
