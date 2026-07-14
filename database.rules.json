@@ -1,0 +1,21 @@
+{
+  "rules": {
+    "Locks": {
+      "$device_id": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        "Command": {
+          ".validate": "newData.isString() && (newData.val() == 'UNLOCK' || newData.val() == 'LOCKED')"
+        },
+        "Passcode": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}$/)"
+        },
+        "History": {
+          "$history_id": {
+            ".validate": "newData.isString()"
+          }
+        }
+      }
+    }
+  }
+}
