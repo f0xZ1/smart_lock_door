@@ -320,33 +320,65 @@ void setup() {
 
   if (WiFi.status() == WL_CONNECTED) {
     isOfflineMode = false;
-    configTime(7 * 3600, 0, "pool.ntp.org", "time.nist.gov");
-    struct tm timeinfo;
-    while (!getLocalTime(&timeinfo)) { delay(500); }
 
-    fbdo.setBSSLBufferSize(8192, 2048);   
-    stream.setBSSLBufferSize(8192, 2048); 
+    configTime(7 * 3600, 0, "pool.ntp.org", "time.nist.gov");
+
+    // ĐÃ SỬA: thêm timeout 10 giây cho đồng bộ NTP
+    struct tm timeinfo;
+    unsigned long ntpStartTime = millis();
+    bool ntpSynced = false;
+    while (millis() - ntpStartTime < 10000) {
+      if (getLocalTime(&timeinfo)) {
+        ntpSynced = true;
+        break;
+      }
+      delay(500);
+    }
+    if (!ntpSynced) {
+      Serial.println("[WARN] NTP timeout - tiep tuc chay nhung gio co the sai");
+      // Không return, không treo — hệ thống vẫn tiếp tục,
+      // chỉ chấp nhận rủi ro log sẽ ghi sai giờ cho tới khi NTP tự đồng bộ lại sau
+    }
+
+    fbdo.setBSSLBufferSize(8192, 2048);
+    stream.setBSSLBufferSize(8192, 2048);
     fbdo.setResponseSize(4096);
-    
+
     config.api_key = API_KEY;
     config.database_url = DATABASE_URL;
     auth.user.email = USER_EMAIL;
     auth.user.password = USER_PASSWORD;
-    
+
     Firebase.begin(&config, &auth);
     Firebase.reconnectWiFi(true);
 
-    while (!Firebase.ready()) { delay(500); }
-    Firebase.RTDB.beginStream(&stream, "/Locks/" + String(DEVICE_ID));
-    Firebase.RTDB.setStreamCallback(&stream, streamCallback, streamTimeoutCallback);
-    
-    pushLogToFirebase("He thong khoi dong (Online)");
+    // ĐÃ SỬA: thêm timeout 10 giây cho Firebase ready
+    unsigned long fbStartTime = millis();
+    bool fbReady = false;
+    while (millis() - fbStartTime < 10000) {
+      if (Firebase.ready()) {
+        fbReady = true;
+        break;
+      }
+      delay(500);
+    }
+
+    if (fbReady) {
+      Firebase.RTDB.beginStream(&stream, "/Locks/" + String(DEVICE_ID));
+      Firebase.RTDB.setStreamCallback(&stream, streamCallback, streamTimeoutCallback);
+      pushLogToFirebase("He thong khoi dong (Online)");
+    } else {
+      // ĐÃ SỬA: Firebase timeout -> tự chuyển sang offline thay vì treo cứng
+      Serial.println("[ERROR] Firebase timeout - chuyen sang che do Offline");
+      isOfflineMode = true;
+    }
+
   } else {
     isOfflineMode = true;
     WiFi.disconnect(true);
   }
 
-  showStandbyScreen(); 
+  showStandbyScreen();
   wakeUpSystem(); 
 }
 
