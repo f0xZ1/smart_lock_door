@@ -20,7 +20,6 @@
 #define DATABASE_URL "https://smartlock-iot102-default-rtdb.asia-southeast1.firebasedatabase.app" 
 #define DEVICE_ID "LOCK_01"
 
-// TÀI KHOẢN NÀY BẮT BUỘC PHẢI ĐƯỢC TẠO TRÊN WEB TRƯỚC!
 #define USER_EMAIL "deptrai123@gmail.com" 
 #define USER_PASSWORD "deptrai123"
 
@@ -46,11 +45,21 @@ Keypad keypad = Keypad(makeKeymap(keys), rowPins, colPins, ROWS, COLS);
 HardwareSerial mySerial(2);
 Adafruit_Fingerprint finger = Adafruit_Fingerprint(&mySerial);
 
-#define RELAY_PIN 5 
+// ĐÃ THAY ĐỔI: Chuyển sang GPIO 18 an toàn để tránh lỗi boot mạch của GPIO 5
+#define RELAY_PIN 18 
 
 // ==========================================
-// 3. BIẾN LOGIC HỆ THỐNG
+// 3. ĐỊNH NGHĨA MÁY TRẠNG THÁI (FSM)
 // ==========================================
+enum SystemState {
+  STATE_WAIT,
+  STATE_OPENING,
+  STATE_MESSAGE_BUSY,
+  STATE_ENROLL_STAGE1,
+  STATE_ENROLL_STAGE2
+};
+SystemState currentState = STATE_WAIT;
+
 String masterPassword = "1234"; 
 String inputPassword = "";      
 
@@ -65,34 +74,19 @@ unsigned long lastActivityTime = 0;
 const unsigned long SLEEP_TIMEOUT = 15000; 
 bool isAsleep = false;
 
+// Các biến quản lý thời gian Non-blocking bằng millis()
+unsigned long stateTimer = 0;
+unsigned long stateDuration = 0;
+unsigned long enrollTimer = 0;
+String pendingLogMessage = "";
+
 FirebaseData fbdo;
 FirebaseAuth auth;
 FirebaseConfig config;
 FirebaseData stream;
 
 // ==========================================
-// 4. HÀM GHI LỊCH SỬ (LOGGING)
-// ==========================================
-void pushLogToFirebase(String actionName) {
-  if (isOfflineMode) return; 
-
-  struct tm timeinfo;
-  if (!getLocalTime(&timeinfo)) {
-    Serial.println(">>> Chua lay duoc thoi gian NTP!");
-    return;
-  }
-  
-  char timeStringBuff[50];
-  strftime(timeStringBuff, sizeof(timeStringBuff), "%H:%M:%S - %d/%m/%Y", &timeinfo);
-  String finalLog = String(timeStringBuff) + " | " + actionName;
-  
-  if (Firebase.RTDB.pushString(&fbdo, "/Locks/" + String(DEVICE_ID) + "/History", finalLog)) {
-    Serial.println(">>> Da ghi log: " + finalLog);
-  }
-}
-
-// ==========================================
-// 5. HÀM QUẢN LÝ GIAO DIỆN
+// 4. HÀM HỖ TRỢ & HÀM GIAO DIỆN
 // ==========================================
 void wakeUpSystem() {
   lastActivityTime = millis();
@@ -108,6 +102,18 @@ void drawCenteredText(String text, int y, int textSize) {
   display.getTextBounds(text, 0, 0, &x1, &y1, &w, &h);
   display.setCursor((SCREEN_WIDTH - w) / 2, y);
   display.print(text);
+}
+
+void pushLogToFirebase(String actionName) {
+  if (isOfflineMode) return; 
+  struct tm timeinfo;
+  if (!getLocalTime(&timeinfo)) return;
+  
+  char timeStringBuff[50];
+  strftime(timeStringBuff, sizeof(timeStringBuff), "%H:%M:%S - %d/%m/%Y", &timeinfo);
+  String finalLog = String(timeStringBuff) + " | " + actionName;
+  
+  Firebase.RTDB.pushString(&fbdo, "/Locks/" + String(DEVICE_ID) + "/History", finalLog);
 }
 
 void showStandbyScreen() {
@@ -131,23 +137,21 @@ void updateInputScreen() {
   display.display();
 }
 
-void showMessageScreen(String msg, int delayTime) {
+// Chuyển sang non-blocking bằng cách đặt cấu hình thời gian chuyển đổi trạng thái
+void requestMessageScreen(String msg, unsigned long duration) {
   wakeUpSystem();
   display.clearDisplay();
   display.drawRoundRect(5, 12, 118, 40, 5, SSD1306_WHITE);
   display.setTextColor(SSD1306_WHITE);
   drawCenteredText(msg, 25, 2);
   display.display();
-  delay(delayTime);
-  inputPassword = "";
-  showStandbyScreen();
-  wakeUpSystem();
+  
+  stateTimer = millis();
+  stateDuration = duration;
+  currentState = STATE_MESSAGE_BUSY;
 }
 
-// ==========================================
-// 6. HÀM ĐIỀU KHIỂN KHÓA & VÂN TAY
-// ==========================================
-void openDoorAction() {
+void startOpenDoor(String logMsg) {
   wakeUpSystem();
   display.clearDisplay();
   display.fillRoundRect(5, 12, 118, 40, 5, SSD1306_WHITE);
@@ -155,92 +159,120 @@ void openDoorAction() {
   drawCenteredText("UNLOCKED", 25, 2);
   display.display();
   
-  digitalWrite(RELAY_PIN, LOW); 
-  delay(50); display.display(); 
+  digitalWrite(RELAY_PIN, LOW); // Mở khóa
+  pendingLogMessage = logMsg;
   
-  delay(2950); 
-  
-  digitalWrite(RELAY_PIN, HIGH); 
-  delay(50);
-  
-  inputPassword = "";
-  showStandbyScreen();
-  wakeUpSystem(); 
+  stateTimer = millis();
+  stateDuration = 3000; // Mở cửa 3 giây
+  currentState = STATE_OPENING;
 }
 
+// ==========================================
+// 5. HÀM QUẢN LÝ VÂN TAY (NON-BLOCKING)
+// ==========================================
 void checkFingerprint() {
+  if (currentState != STATE_WAIT) return;
+
   uint8_t p = finger.getImage();
   if (p == FINGERPRINT_NOFINGER) return; 
 
   wakeUpSystem(); 
-
-  if (p == FINGERPRINT_OK) {
-    p = finger.image2Tz();
-    if (p == FINGERPRINT_OK) {
-      p = finger.fingerSearch();
-      if (p == FINGERPRINT_OK) {
-        pushLogToFirebase("Mo khoa bang Van tay ID #" + String(finger.fingerID));
-        openDoorAction(); 
-      } else {
-        showMessageScreen("DENIED", 2000); 
-      }
+  if (p == FINGERPRINT_OK && finger.image2Tz() == FINGERPRINT_OK) {
+    if (finger.fingerSearch() == FINGERPRINT_OK) {
+      startOpenDoor("Mo khoa bang Van tay ID #" + String(finger.fingerID));
+    } else {
+      requestMessageScreen("DENIED", 2000); 
     }
   }
 }
 
-void handleRemoteFingerprintManagement() {
-  if (isWebAddRequested && targetFingerId > 0) {
-    isWebAddRequested = false;
-    wakeUpSystem();
-    display.clearDisplay();
-    drawCenteredText("ENROLL ID " + String(targetFingerId), 10, 1);
-    drawCenteredText("Put Finger", 30, 2);
-    display.display();
+void handleNonBlockingEnroll() {
+  uint8_t p;
+  
+  switch(currentState) {
+    case STATE_WAIT:
+      if (isWebAddRequested && targetFingerId > 0) {
+        isWebAddRequested = false;
+        wakeUpSystem();
+        display.clearDisplay();
+        drawCenteredText("ENROLL ID " + String(targetFingerId), 10, 1);
+        drawCenteredText("Put Finger", 30, 2);
+        display.display();
+        
+        enrollTimer = millis();
+        currentState = STATE_ENROLL_STAGE1;
+      }
+      break;
 
-    unsigned long startWait = millis();
-    uint8_t p = -1;
-    while (p != FINGERPRINT_OK && millis() - startWait < 10000) {
+    case STATE_ENROLL_STAGE1:
+      if (millis() - enrollTimer > 10000) { // Timeout 10 giây
+        requestMessageScreen("TIMEOUT", 2000);
+        Firebase.RTDB.setString(&fbdo, "/Locks/" + String(DEVICE_ID) + "/Command", "IDLE");
+        break;
+      }
+      
       p = finger.getImage();
-    }
-    
-    if (p == FINGERPRINT_OK) {
-      finger.image2Tz(1);
-      display.clearDisplay(); drawCenteredText("Remove Finger", 25, 1); display.display();
-      delay(2000);
-      
-      display.clearDisplay(); drawCenteredText("Put Again", 25, 2); display.display();
-      p = -1; startWait = millis();
-      while (p != FINGERPRINT_OK && millis() - startWait < 10000) { p = finger.getImage(); }
-      
+      if (p == FINGERPRINT_OK) {
+        finger.image2Tz(1);
+        display.clearDisplay(); 
+        drawCenteredText("Remove Finger", 25, 1); 
+        display.display();
+        
+        stateTimer = millis();
+        stateDuration = 2000; // Thời gian nhấc tay
+        enrollTimer = millis(); // Reset time chờ cho lượt quét 2
+        currentState = STATE_ENROLL_STAGE2;
+      }
+      break;
+
+    case STATE_ENROLL_STAGE2:
+      // Tạo khoảng trễ ngắn không chặn bằng cách lồng điều kiện thời gian nhấc tay
+      if (millis() - stateTimer < stateDuration) {
+        display.clearDisplay(); 
+        drawCenteredText("Put Again", 25, 2); 
+        display.display();
+        break;
+      }
+
+      if (millis() - enrollTimer > 10000) {
+        requestMessageScreen("TIMEOUT", 2000);
+        Firebase.RTDB.setString(&fbdo, "/Locks/" + String(DEVICE_ID) + "/Command", "IDLE");
+        break;
+      }
+
+      p = finger.getImage();
       if (p == FINGERPRINT_OK) {
         finger.image2Tz(2);
-        if (finger.createModel() == FINGERPRINT_OK) {
-          finger.storeModel(targetFingerId);
+        if (finger.createModel() == FINGERPRINT_OK && finger.storeModel(targetFingerId) == FINGERPRINT_OK) {
           pushLogToFirebase("Da THEM Van tay moi ID #" + String(targetFingerId));
-          showMessageScreen("SUCCESS", 2000);
-          Firebase.RTDB.setString(&fbdo, "/Locks/" + String(DEVICE_ID) + "/Command", "IDLE");
-          return;
+          requestMessageScreen("SUCCESS", 2000);
+        } else {
+          requestMessageScreen("ERROR", 2000);
         }
+        Firebase.RTDB.setString(&fbdo, "/Locks/" + String(DEVICE_ID) + "/Command", "IDLE");
       }
-    }
-    showMessageScreen("TIMEOUT", 2000);
-    Firebase.RTDB.setString(&fbdo, "/Locks/" + String(DEVICE_ID) + "/Command", "IDLE");
+      break;
+      
+    default:
+      break;
   }
+}
 
-  if (isWebDelRequested && targetFingerId > 0) {
+void handleFingerprintDeletion() {
+  if (currentState == STATE_WAIT && isWebDelRequested && targetFingerId > 0) {
     isWebDelRequested = false;
     if (finger.deleteModel(targetFingerId) == FINGERPRINT_OK) {
       pushLogToFirebase("Da XOA Van tay ID #" + String(targetFingerId));
-      showMessageScreen("DELETED", 2000);
+      requestMessageScreen("DELETED", 2000);
     } else {
-      showMessageScreen("ERROR", 2000);
+      requestMessageScreen("ERROR", 2000);
     }
     Firebase.RTDB.setString(&fbdo, "/Locks/" + String(DEVICE_ID) + "/Command", "IDLE");
   }
 }
 
 // ==========================================
-// 7. FIREBASE CALLBACK
+// 6. FIREBASE CALLBACK & SETUP
 // ==========================================
 void streamCallback(FirebaseStream data) {
   String path = data.dataPath();      
@@ -249,9 +281,8 @@ void streamCallback(FirebaseStream data) {
   if (dataType == "string") {
     String value = data.stringData();
     if (path == "/Command") {
-      if (value == "UNLOCK") {
-        isWebUnlockRequested = true; 
-      } else if (value.startsWith("ADD_FINGER_")) {
+      if (value == "UNLOCK") isWebUnlockRequested = true; 
+      else if (value.startsWith("ADD_FINGER_")) {
         targetFingerId = value.substring(11).toInt();
         isWebAddRequested = true;
       } else if (value.startsWith("DEL_FINGER_")) {
@@ -259,21 +290,15 @@ void streamCallback(FirebaseStream data) {
         isWebDelRequested = true;
       }
     }
-    if (path == "/Passcode") {
-      masterPassword = value; 
-      pushLogToFirebase("Mat khau da bi thay doi tren Web");
-    }
+    if (path == "/Passcode") masterPassword = value; 
   }
 }
 void streamTimeoutCallback(bool timeout) {}
 
-// ==========================================
-// 8. SETUP
-// ==========================================
 void setup() {
   Serial.begin(115200);
 
-  pinMode(RELAY_PIN, OUTPUT_OPEN_DRAIN);
+  pinMode(RELAY_PIN, OUTPUT);
   digitalWrite(RELAY_PIN, HIGH); 
 
   if(!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) { for(;;); }
@@ -294,35 +319,19 @@ void setup() {
   }
 
   if (WiFi.status() == WL_CONNECTED) {
-    Serial.println("\n[ONLINE] WiFi Connected!");
     isOfflineMode = false;
-    
-    // Đồng bộ thời gian NTP
     configTime(7 * 3600, 0, "pool.ntp.org", "time.nist.gov");
-    Serial.print(">>> Dang dong bo gio tu Internet...");
     struct tm timeinfo;
-    while (!getLocalTime(&timeinfo)) {
-      Serial.print("."); delay(500);
-    }
-    Serial.println("\n[OK] Da lay duoc gio he thong!");
+    while (!getLocalTime(&timeinfo)) { delay(500); }
 
-    // ========================================================
-    // BẢN VÁ LỖI SSL: MỞ RỘNG RAM BUFFER LÊN GẤP NHIỀU LẦN
-    // ========================================================
-    // Cấp phát 8192 bytes (8KB) cho bộ đệm nhận (Rx) thay vì 4KB
     fbdo.setBSSLBufferSize(8192, 2048);   
     stream.setBSSLBufferSize(8192, 2048); 
-    
-    // Tối ưu hóa kích thước phản hồi từ máy chủ
     fbdo.setResponseSize(4096);
-    // ========================================================
     
     config.api_key = API_KEY;
     config.database_url = DATABASE_URL;
     auth.user.email = USER_EMAIL;
     auth.user.password = USER_PASSWORD;
-    
-    config.token_status_callback = tokenStatusCallback;
     
     Firebase.begin(&config, &auth);
     Firebase.reconnectWiFi(true);
@@ -333,7 +342,6 @@ void setup() {
     
     pushLogToFirebase("He thong khoi dong (Online)");
   } else {
-    Serial.println("\n[OFFLINE] Khong co WiFi!");
     isOfflineMode = true;
     WiFi.disconnect(true);
   }
@@ -343,27 +351,65 @@ void setup() {
 }
 
 // ==========================================
-// 9. LOOP
+// 7. VÒNG LẶP LOOP TRỰC GIAO (MÁY TRẠNG THÁI CHÍNH)
 // ==========================================
 void loop() {
-  
+  // Cập nhật ngầm các tác vụ giữ kết nối mạng của Firebase
+  if (!isOfflineMode && Firebase.ready()) {
+    // Luôn giữ luồng Firebase chạy ở nền để nhận sự kiện tức thì
+  }
+
+  // Khối tự động tắt màn hình (Screensaver)
   if (!isAsleep && (millis() - lastActivityTime > SLEEP_TIMEOUT)) {
     display.ssd1306_command(SSD1306_DISPLAYOFF); 
     isAsleep = true;
   }
 
-  if (!isOfflineMode && isWebUnlockRequested) {
+  // ----------------------------------------------------
+  // QUẢN LÝ TIẾN TRÌNH THỜI GIAN BẰNG MILLIS() THAY CHO DELAY
+  // ----------------------------------------------------
+  if (currentState == STATE_OPENING) {
+    if (millis() - stateTimer >= stateDuration) {
+      digitalWrite(RELAY_PIN, HIGH); // Tự động Đóng khóa chốt
+      if(pendingLogMessage != "") {
+        pushLogToFirebase(pendingLogMessage);
+        pendingLogMessage = "";
+      }
+      inputPassword = "";
+      showStandbyScreen();
+      wakeUpSystem();
+      currentState = STATE_WAIT;
+    }
+  }
+  
+  if (currentState == STATE_MESSAGE_BUSY) {
+    if (millis() - stateTimer >= stateDuration) {
+      inputPassword = "";
+      showStandbyScreen();
+      wakeUpSystem();
+      currentState = STATE_WAIT;
+    }
+  }
+
+  // ----------------------------------------------------
+  // ĐIỀU KHIỂN TỪ XA QUA WEB ADMIN (ONLINE INTERACTION)
+  // ----------------------------------------------------
+  if (!isOfflineMode && isWebUnlockRequested && currentState == STATE_WAIT) {
     isWebUnlockRequested = false; 
-    pushLogToFirebase("Mo khoa bang Web (Admin)");
-    openDoorAction(); 
+    startOpenDoor("Mo khoa bang Web (Admin)");
     Firebase.RTDB.setString(&fbdo, "/Locks/" + String(DEVICE_ID) + "/Command", "LOCKED");
   }
 
-  handleRemoteFingerprintManagement();
+  // Quản lý các tiến trình vân tay nền không chặn
+  handleNonBlockingEnroll();
+  handleFingerprintDeletion();
   checkFingerprint();
 
+  // ----------------------------------------------------
+  // XỬ LÝ KHỐI BÀN PHÍM TẠI CHỖ (LOCAL KEYPAD INTERACTION)
+  // ----------------------------------------------------
   char key = keypad.getKey();
-  if (key) {
+  if (key && (currentState == STATE_WAIT)) {
     wakeUpSystem(); 
     
     if (key == '*') {
@@ -376,10 +422,9 @@ void loop() {
       
       if (inputPassword.length() == 4) {
         if (inputPassword == masterPassword) {
-          pushLogToFirebase("Mo khoa bang Keypad (PIN)");
-          openDoorAction();
+          startOpenDoor("Mo khoa bang Keypad (PIN)");
         } else {
-          showMessageScreen("WRONG PIN", 2000);
+          requestMessageScreen("WRONG PIN", 2000);
         }
       }
     }
