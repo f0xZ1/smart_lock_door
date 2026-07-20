@@ -5,7 +5,7 @@
         ".read": "auth != null",
         ".write": "auth != null",
         "Command": {
-          ".validate": "newData.isString() && (newData.val() == 'UNLOCK' || newData.val() == 'LOCKED')"
+          ".validate": "newData.isString() && (newData.val() == 'UNLOCK' || newData.val() == 'LOCKED' || newData.val().matches(/^ADD_FINGER_[0-9]+$/) || newData.val().matches(/^DEL_FINGER_[0-9]+$/))"
         },
         "Passcode": {
           ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}$/)"

@@ -3,273 +3,614 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Smart Lock - Dashboard</title>
+    <title>Smart Lock - Luxury Dashboard</title>
     
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <!-- Google Fonts - Roboto -->
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
     
+    <!-- GSAP for Smooth Animations -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+
     <style>
-        /* Tùy chỉnh biến màu sắc Tech-Blue */
         :root {
-            --bg-color: #0b1120;
-            --card-bg: #151e32;
-            --border-color: #2a3b5c;
-            --primary-cyan: #00f2fe;
-            --primary-blue: #4facfe;
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
-            --danger: #ef4444;
-            --success: #10b981;
-            --warning: #f59e0b;
+            --font-family: 'Roboto', sans-serif;
+            --transition-speed: 0.3s;
         }
 
-        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body.dark {
+            --bg-gradient: linear-gradient(135deg, #0d0d0d 0%, #1a1a1a 100%);
+            --bg-color: #0d0d0d;
+            --card-bg: rgba(30, 30, 30, 0.75);
+            --card-border: 1px solid rgba(212, 175, 55, 0.15);
+            --text-primary: #ffffff;
+            --text-secondary: #aaaaaa;
+            --text-gold: #d4af37;
+            --text-gold-hover: #f3e5ab;
+            --gold-glow: 0 0 20px rgba(212, 175, 55, 0.25);
+            --gold-btn-bg: linear-gradient(135deg, #d4af37 0%, #aa7c11 100%);
+            --gold-btn-text: #000000;
+            --input-bg: rgba(18, 18, 18, 0.8);
+            --input-border: 1px solid rgba(255, 255, 255, 0.1);
+            --input-focus-border: 1px solid #d4af37;
+            --input-focus-shadow: 0 0 10px rgba(212, 175, 55, 0.3);
+            --history-item-bg: rgba(255, 255, 255, 0.02);
+            --history-item-border: 1px solid rgba(255, 255, 255, 0.05);
+            --scroll-thumb: rgba(212, 175, 55, 0.3);
+        }
+
+        body.light {
+            --bg-gradient: linear-gradient(135deg, #f4f4f3 0%, #e8e8e7 100%);
+            --bg-color: #f4f4f3;
+            --card-bg: rgba(255, 255, 255, 0.85);
+            --card-border: 1px solid rgba(197, 160, 89, 0.35);
+            --text-primary: #121212;
+            --text-secondary: #666666;
+            --text-gold: #aa7c11;
+            --text-gold-hover: #8c620c;
+            --gold-glow: 0 0 20px rgba(170, 124, 17, 0.2);
+            --gold-btn-bg: linear-gradient(135deg, #c5a059 0%, #aa7c11 100%);
+            --gold-btn-text: #ffffff;
+            --input-bg: rgba(255, 255, 255, 0.9);
+            --input-border: 1px solid rgba(0, 0, 0, 0.1);
+            --input-focus-border: 1px solid #aa7c11;
+            --input-focus-shadow: 0 0 10px rgba(170, 124, 17, 0.25);
+            --history-item-bg: rgba(0, 0, 0, 0.02);
+            --history-item-border: 1px solid rgba(0, 0, 0, 0.05);
+            --scroll-thumb: rgba(170, 124, 17, 0.3);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: var(--font-family);
+        }
 
         body {
-            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--bg-gradient);
             background-color: var(--bg-color);
-            color: var(--text-main);
+            color: var(--text-primary);
             min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
+            padding: 40px 20px;
+            transition: background var(--transition-speed), color var(--transition-speed);
+            overflow-x: hidden;
+        }
+
+        /* Ambient background glow */
+        .ambient-glow {
+            position: fixed;
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, rgba(212, 175, 55, 0.04) 0%, rgba(212, 175, 55, 0) 70%);
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* Top Bar with theme selector */
+        .top-bar {
+            width: 100%;
+            max-width: 800px;
             display: flex;
             justify-content: center;
             align-items: center;
-            background-image: radial-gradient(circle at 50% -20%, #1a2a47, var(--bg-color));
+            margin-bottom: 40px;
+            z-index: 10;
         }
 
-        /* KHUNG ĐĂNG NHẬP */
-        .auth-container {
-            background: var(--card-bg);
-            padding: 40px;
-            border-radius: 12px;
-            border: 1px solid var(--border-color);
-            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-            width: 100%;
-            max-width: 400px;
-            text-align: center;
+        .logo-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 16px;
         }
 
-        .auth-container h2 {
-            margin-bottom: 25px;
+        .system-title {
             font-size: 24px;
-            background: -webkit-linear-gradient(0deg, var(--primary-cyan), var(--primary-blue));
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            letter-spacing: 1px;
+            font-weight: 300;
+            letter-spacing: 3px;
+            color: var(--text-gold);
+            text-transform: uppercase;
         }
 
-        /* DASHBOARD - LƯỚI NGANG */
-        .dashboard-container {
+        .theme-toggle-btn {
+            background: none;
+            border: 1px solid var(--text-gold);
+            color: var(--text-gold);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+            padding: 0;
+        }
+
+        .theme-toggle-btn:hover {
+            background-color: var(--text-gold);
+            color: var(--gold-btn-text);
+            box-shadow: var(--gold-glow);
+        }
+
+        /* Bento Grid & Cards */
+        .bento-container {
             width: 100%;
-            max-width: 1200px;
-            padding: 20px;
-            display: none; /* Ẩn cho đến khi đăng nhập */
+            max-width: 420px; /* Default for auth */
+            transition: max-width 0.4s ease;
         }
 
-        .header {
+        .bento-container.dashboard-active {
+            max-width: 900px;
+        }
+
+        .bento-card {
+            background: var(--card-bg);
+            border: var(--card-border);
+            border-radius: 16px;
+            padding: 32px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            width: 100%;
+            margin-bottom: 24px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .bento-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: var(--gold-btn-bg);
+            opacity: 0.7;
+        }
+
+        .bento-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 24px;
+            width: 100%;
+        }
+
+        @media (min-width: 768px) {
+            .bento-container.dashboard-active .bento-grid {
+                grid-template-columns: 1.2fr 1fr;
+                grid-template-rows: auto auto auto;
+            }
+            .bento-card-main {
+                grid-column: 1 / 2;
+                grid-row: 1 / 4;
+            }
+            .bento-card-config {
+                grid-column: 2 / 3;
+                grid-row: 1 / 2;
+            }
+            .bento-card-fingerprint {
+                grid-column: 2 / 3;
+                grid-row: 2 / 3;
+            }
+            .bento-card-history {
+                grid-column: 2 / 3;
+                grid-row: 3 / 4;
+            }
+        }
+
+        /* Typography */
+        h2 {
+            font-size: 20px;
+            font-weight: 500;
+            color: var(--text-primary);
+            margin-bottom: 20px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        h3 {
+            font-size: 16px;
+            font-weight: 500;
+            color: var(--text-gold);
+            margin-bottom: 15px;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+
+        p {
+            color: var(--text-secondary);
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        /* Forms */
+        .form-group {
+            margin-bottom: 20px;
+            text-align: left;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 12px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-gold);
+            margin-bottom: 8px;
+        }
+
+        input {
+            width: 100%;
+            padding: 14px;
+            background: var(--input-bg);
+            border: var(--input-border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 15px;
+            transition: all 0.3s ease;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: var(--input-focus-border);
+            box-shadow: var(--input-focus-shadow);
+        }
+
+        /* Ẩn mũi tên tăng giảm trên input type=number */
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+
+        /* Buttons */
+        button {
+            width: 100%;
+            padding: 14px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+            border: none;
+        }
+
+        .btn-gold {
+            background: var(--gold-btn-bg);
+            color: var(--gold-btn-text);
+            box-shadow: 0 4px 15px rgba(212,175,55,0.15);
+        }
+
+        .btn-gold:hover {
+            box-shadow: var(--gold-glow);
+            filter: brightness(1.1);
+        }
+
+        .btn-outline {
+            background: none;
+            border: 1px solid var(--text-gold);
+            color: var(--text-gold);
+            margin-top: 15px;
+        }
+
+        .btn-outline:hover {
+            background: rgba(212, 175, 55, 0.05);
+            box-shadow: var(--gold-glow);
+        }
+
+        .btn-logout {
+            background: rgba(220, 53, 69, 0.1);
+            border: 1px solid rgba(220, 53, 69, 0.3);
+            color: #dc3545;
+            margin-top: 20px;
+        }
+
+        .btn-logout:hover {
+            background: rgba(220, 53, 69, 0.2);
+            box-shadow: 0 0 15px rgba(220, 53, 69, 0.15);
+        }
+
+        #message {
+            margin-top: 15px;
+            color: #dc3545;
+            font-size: 13px;
+            min-height: 20px;
+        }
+
+        /* Dashboard Lock Status Box */
+        .status-box {
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            background: rgba(255, 255, 255, 0.01);
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 24px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            transition: all 0.5s ease;
+        }
+
+        /* Lock Visual Animation */
+        .lock-visual-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            background: rgba(212, 175, 55, 0.03);
+            border: 1px dashed rgba(212, 175, 55, 0.15);
+            position: relative;
+        }
+
+        .lock-pulse-ring {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 1px solid var(--text-gold);
+            opacity: 0;
+            animation: pulse-ring 2s infinite ease-out;
+        }
+
+        @keyframes pulse-ring {
+            0% {
+                transform: scale(0.95);
+                opacity: 0.5;
+            }
+            100% {
+                transform: scale(1.3);
+                opacity: 0;
+            }
+        }
+
+        .lock-svg {
+            color: var(--text-gold);
+            transition: color var(--transition-speed);
+            overflow: visible;
+        }
+
+        .status-text {
+            font-size: 15px;
+            font-weight: 500;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .btn-open-door {
+            height: 120px;
+            border-radius: 50%;
+            width: 120px;
+            margin: 20px auto;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: radial-gradient(circle, #d4af37 0%, #aa7c11 100%);
+            color: #000000;
+            font-weight: 700;
+            font-size: 15px;
+            border: 4px solid var(--bg-color);
+            box-shadow: 0 8px 25px rgba(212, 175, 55, 0.35);
+        }
+
+        /* History styling */
+        .history-list-wrapper {
+            max-height: 250px;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+
+        /* Custom scrollbar */
+        .history-list-wrapper::-webkit-scrollbar {
+            width: 4px;
+        }
+        .history-list-wrapper::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .history-list-wrapper::-webkit-scrollbar-thumb {
+            background: var(--scroll-thumb);
+            border-radius: 10px;
+        }
+
+        .history-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .history-item {
+            background: var(--history-item-bg);
+            border: var(--history-item-border);
+            border-radius: 8px;
+            padding: 12px;
+            font-size: 12px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 30px;
-            padding-bottom: 15px;
-            border-bottom: 1px solid var(--border-color);
-        }
-
-        .header h1 {
-            font-size: 22px;
-            font-weight: 600;
-            letter-spacing: 2px;
-            color: var(--primary-cyan);
-        }
-
-        /* Lưới chia 3 cột */
-        .grid-layout {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-            gap: 25px;
-        }
-
-        .card {
-            background: var(--card-bg);
-            border-radius: 12px;
-            border: 1px solid var(--border-color);
-            padding: 25px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
-            display: flex;
-            flex-direction: column;
-        }
-
-        .card h3 {
-            font-size: 16px;
-            color: var(--text-muted);
-            margin-bottom: 20px;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        /* INPUT & BUTTONS */
-        input {
-            width: 100%;
-            background: rgba(0,0,0,0.2);
-            border: 1px solid var(--border-color);
-            color: var(--text-main);
-            padding: 12px 15px;
-            border-radius: 6px;
-            margin-bottom: 15px;
-            font-size: 15px;
-            outline: none;
-            transition: 0.3s;
-        }
-        input:focus { border-color: var(--primary-cyan); box-shadow: 0 0 8px rgba(0, 242, 254, 0.2); }
-
-        button {
-            width: 100%;
-            padding: 12px;
-            border: none;
-            border-radius: 6px;
-            font-size: 15px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            color: #fff;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
-
-        .btn-login { background: linear-gradient(90deg, var(--primary-blue), var(--primary-cyan)); margin-top: 10px;}
-        .btn-login:hover { box-shadow: 0 0 15px rgba(0, 242, 254, 0.4); transform: translateY(-1px); }
-
-        .btn-logout { background: transparent; border: 1px solid var(--danger); color: var(--danger); width: auto; padding: 8px 20px; font-size: 13px;}
-        .btn-logout:hover { background: var(--danger); color: #fff; box-shadow: 0 0 10px rgba(239, 68, 68, 0.3); }
-
-        .btn-unlock {
-            background: linear-gradient(135deg, #f59e0b, #d97706);
-            font-size: 18px;
-            padding: 20px;
-            border-radius: 8px;
-            box-shadow: 0 4px 15px rgba(245, 158, 11, 0.3);
-            margin-top: auto;
-        }
-        .btn-unlock:hover { box-shadow: 0 0 25px rgba(245, 158, 11, 0.6); transform: translateY(-2px); }
-
-        .btn-action { background: #1e293b; border: 1px solid var(--border-color); color: var(--text-main); }
-        .btn-action:hover { border-color: var(--primary-cyan); color: var(--primary-cyan); }
-        
-        .btn-danger { background: rgba(239, 68, 68, 0.1); border: 1px solid var(--danger); color: var(--danger); }
-        .btn-danger:hover { background: var(--danger); color: #fff; }
-
-        .flex-row { display: flex; gap: 10px; }
-
-        /* TRẠNG THÁI KHÓA */
-        .status-display {
-            text-align: center;
-            padding: 30px 0;
-            margin-bottom: 20px;
-        }
-        .status-text {
-            font-size: 28px;
-            font-weight: 700;
-            letter-spacing: 1px;
-            text-shadow: 0 0 10px rgba(16, 185, 129, 0.4);
-            color: var(--success);
-            transition: 0.3s;
-        }
-
-        /* LỊCH SỬ LOGS */
-        .log-box {
-            background: rgba(0,0,0,0.3);
-            border: 1px solid var(--border-color);
-            border-radius: 6px;
-            height: 280px;
-            overflow-y: auto;
-            padding: 10px;
-            font-family: 'Consolas', 'Courier New', monospace; /* Font kiểu code */
-            font-size: 13px;
-        }
-        
-        .log-item {
-            padding: 8px;
-            border-bottom: 1px solid rgba(255,255,255,0.05);
-            color: var(--text-muted);
-            display: flex;
             gap: 10px;
         }
-        .log-item:first-child { color: var(--text-main); font-weight: bold; background: rgba(0, 242, 254, 0.05); }
-        .log-time { color: var(--primary-cyan); min-width: 140px; }
 
-        /* Custom Scrollbar */
-        ::-webkit-scrollbar { width: 6px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 3px; }
-        ::-webkit-scrollbar-thumb:hover { background: var(--primary-cyan); }
+        .history-item.empty {
+            justify-content: center;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        .history-time {
+            color: var(--text-gold);
+            font-weight: 500;
+            white-space: nowrap;
+        }
+
+        .history-action {
+            color: var(--text-primary);
+            text-align: right;
+        }
+
+        /* Sections hide/show */
+        #auth-section, #dashboard-section {
+            display: none;
+        }
     </style>
 </head>
-<body>
+<body class="dark">
 
-    <div class="auth-container" id="auth-section">
-        <h2>Smart Lock - LOGIN</h2>
-        <input type="email" id="email" placeholder="Email Address">
-        <input type="password" id="password" placeholder="Password">
-        <button class="btn-login" onclick="login()">Truy cập Hệ thống</button>
-        <p id="error-msg" style="color: var(--danger); display: none; margin-top: 15px; font-size: 14px;"></p>
+    <div class="ambient-glow"></div>
+
+    <div class="top-bar">
+        <div class="logo-wrapper">
+            <span class="system-title">Smart Lock</span>
+            <button class="theme-toggle-btn" onclick="toggleTheme()" aria-label="Toggle Theme">
+                <svg id="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <!-- Moon icon default (dark mode active) -->
+                    <path id="moon-path" d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                </svg>
+            </button>
+        </div>
     </div>
 
-    <div class="dashboard-container" id="dashboard-section">
-        
-        <div class="header">
-            <h1>SMART LOCK <span style="color:var(--text-muted); font-weight:300;">// CONTROL PANEL</span></h1>
-            <button class="btn-logout" onclick="logout()">[ Đăng Xuất ]</button>
-        </div>
+    <div class="bento-container" id="bento-wrapper">
 
-        <div class="grid-layout">
+        <!-- AUTHENTICATION VIEW -->
+        <div id="auth-section" class="bento-card">
+            <h2>HỆ THỐNG SMART LOCK</h2>
+            <div style="margin-bottom: 25px;">
+                <p>Vui lòng đăng nhập bằng tài khoản của bạn để truy cập bảng điều khiển.</p>
+            </div>
             
-            <div class="card">
-                <h3>⚡ Trạng thái Hệ thống</h3>
-                <div class="status-display">
-                    <div class="status-text" id="lock-status">ĐANG TẢI...</div>
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input type="email" id="email" placeholder="Nhập Email của bạn" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="password">Mật khẩu</label>
+                <input type="password" id="password" placeholder="Nhập Mật khẩu" required>
+            </div>
+            
+            <button class="btn-gold" onclick="login()">Đăng Nhập</button>
+            <button class="btn-outline" onclick="register()">Tạo Tài Khoản Mới</button>
+            
+            <div id="message"></div>
+        </div>
+
+        <!-- DASHBOARD VIEW -->
+        <div id="dashboard-section" style="width: 100%;">
+            
+            <!-- CONNECTING STATE -->
+            <div id="connecting-state" style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 50vh; width: 100%;">
+                <div class="lock-visual-container" style="width: 90px; height: 90px; margin-bottom: 25px;">
+                    <div class="lock-pulse-ring"></div>
+                    <svg class="lock-svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4" stroke-linecap="round" stroke-linejoin="round"/>
+                        <rect x="3" y="11" width="18" height="11" rx="2" stroke-linecap="round" stroke-linejoin="round" fill="currentColor"/>
+                        <circle cx="12" cy="16" r="1.5"/>
+                        <path d="M12 17.5V19.5" stroke-linecap="round"/>
+                    </svg>
                 </div>
-                <button class="btn-unlock" onclick="openDoor()">MỞ CỬA TỪ XA</button>
+                <div style="font-size: 16px; letter-spacing: 2px; text-transform: uppercase; font-weight: bold; color: var(--text-primary); text-align: center;">
+                    TRẠNG THÁI: <span style="color: var(--text-gold);">KẾT NỐI...</span>
+                </div>
             </div>
 
-            <div class="card">
-                <h3>⚙️ Cấu hình Bảo mật</h3>
+            <!-- DASHBOARD GRID CONTENT -->
+            <div id="dashboard-grid" class="bento-grid" style="display: none;">
                 
-                <div style="margin-bottom: 25px;">
-                    <label style="font-size: 12px; color: var(--text-muted); margin-bottom: 5px; display: block;">MẬT KHẨU KEYPAD (4 SỐ)</label>
-                    <div class="flex-row">
-                        <input type="number" id="new-pin" placeholder="****" style="margin-bottom: 0;">
-                        <button class="btn-action" style="width: auto; padding: 0 20px;" onclick="changePin()">Cập Nhật</button>
+                <!-- Card 1: Status & Unlock (Bento Card Main) -->
+                <div class="bento-card bento-card-main">
+                    <h2>BẢNG ĐIỀU KHIỂN</h2>
+                    
+                    <div class="status-box">
+                        <div class="lock-visual-container">
+                            <div class="lock-pulse-ring"></div>
+                            <svg class="lock-svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path id="lock-shackle" d="M7 11V7a5 5 0 0 1 10 0v4" stroke-linecap="round" stroke-linejoin="round"/>
+                                <rect x="3" y="11" width="18" height="11" rx="2" stroke-linecap="round" stroke-linejoin="round" fill="currentColor"/>
+                                <circle cx="12" cy="16" r="1.5"/>
+                                <path d="M12 17.5V19.5" stroke-linecap="round"/>
+                            </svg>
+                        </div>
+                        <div class="status-text">
+                            Trạng thái: <span id="lock-status" style="font-weight: bold;">Kết nối...</span>
+                        </div>
+                    </div>
+
+                    <button class="btn-open-door" onclick="openDoor()">
+                        <span style="font-size: 24px; margin-bottom: 4px;">🔓</span>
+                        <span>MỞ CỬA</span>
+                    </button>
+                    
+                    <button class="btn-logout" onclick="logout()">Đăng Xuất</button>
+                </div>
+                
+                <!-- Card 2: Configuration PIN -->
+                <div class="bento-card bento-card-config">
+                    <h3>Đổi Mật Khẩu Keypad</h3>
+                    <p style="margin-bottom: 15px; font-size: 13px;">Cập nhật mật khẩu 4 chữ số trực tiếp cho bàn phím số của khóa.</p>
+                    
+                    <div class="form-group" style="margin-bottom: 15px;">
+                        <input type="number" id="new-pin" placeholder="Nhập PIN mới (4 số)" pattern="\d{4}" maxlength="4">
+                    </div>
+                    
+                    <button class="btn-gold" style="padding: 12px;" onclick="changePin()">Cập Nhật</button>
+                </div>
+
+                <!-- Card 3: Quản Lý Vân Tay -->
+                <div class="bento-card bento-card-fingerprint">
+                    <h3>Quản Lý Vân Tay</h3>
+                    <p style="margin-bottom: 15px; font-size: 13px;">Đăng ký mới hoặc xoá vân tay từ xa (ID từ 1 - 127).</p>
+                    
+                    <div class="form-group" style="margin-bottom: 15px;">
+                        <input type="number" id="finger-id" placeholder="Nhập ID vân tay (1-127)" min="1" max="127">
+                    </div>
+                    
+                    <div style="display: flex; gap: 12px;">
+                        <button class="btn-gold" style="padding: 12px; flex: 1;" onclick="addFinger()">Thêm mới</button>
+                        <button class="btn-logout" style="padding: 12px; margin-top: 0; flex: 1;" onclick="deleteFinger()">Xoá bỏ</button>
+                    </div>
+                </div>
+                
+                <!-- Card 4: Activity History logs -->
+                <div class="bento-card bento-card-history">
+                    <h3>Lịch sử hoạt động</h3>
+                    <p style="margin-bottom: 15px; font-size: 13px;">Danh sách sự kiện mở cửa gần đây thời gian thực.</p>
+                    
+                    <div class="history-list-wrapper">
+                        <ul class="history-list" id="history-list">
+                            <li class="history-item empty">Đang tải lịch sử...</li>
+                        </ul>
                     </div>
                 </div>
 
-                <hr style="border-color: var(--border-color); margin-bottom: 25px;">
-
-                <div>
-                    <label style="font-size: 12px; color: var(--text-muted); margin-bottom: 5px; display: block;">QUẢN LÝ VÂN TAY (ID: 1-127)</label>
-                    <input type="number" id="finger-id" placeholder="Nhập ID...">
-                    <div class="flex-row">
-                        <button class="btn-action" onclick="addFinger()">+ Thêm</button>
-                        <button class="btn-danger" onclick="deleteFinger()">- Xóa</button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="card" style="grid-column: span 1;">
-                <h3>📝 Nhật ký Truy cập (Logs)</h3>
-                <div class="log-box" id="history-log">
-                    </div>
             </div>
 
         </div>
+
     </div>
+
+    <!-- Firebase SDKs (v8 compat mode) -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 
     <script>
-        // ==========================================
-        // DÁN FIREBASE CONFIG CỦA BẠN VÀO ĐÂY
-        // ==========================================
+        // --- 1. KHỞI TẠO FIREBASE (Giữ nguyên cấu hình mặc định) ---
         const firebaseConfig = {
             apiKey: "AIzaSyCcIVxCfsvAa88dXB_3Y8PlDn6JrkvhFoM",
             authDomain: "smartlock-iot102.firebaseapp.com",
@@ -279,127 +620,481 @@
             messagingSenderId: "1058229768422",
             appId: "1:1058229768422:web:bc4584f87396bcbb9f6b27"
         };
-
-        const DEVICE_ID = "LOCK_01"; 
-
         firebase.initializeApp(firebaseConfig);
+
         const auth = firebase.auth();
         const database = firebase.database();
+        const DEVICE_ID = "LOCK_01"; 
 
-        // --- AUTH LOGIC ---
+        // --- 2. THEME SWITCHER (Light/Dark mode) ---
+        function toggleTheme() {
+            const body = document.body;
+            const icon = document.getElementById('theme-icon');
+            
+            if (body.classList.contains('dark')) {
+                // Switch to light mode
+                body.classList.remove('dark');
+                body.classList.add('light');
+                localStorage.setItem('theme', 'light');
+                
+                // SVG change to Sun
+                icon.innerHTML = `
+                    <circle cx="12" cy="12" r="5"/>
+                    <line x1="12" y1="1" x2="12" y2="3"/>
+                    <line x1="12" y1="21" x2="12" y2="23"/>
+                    <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+                    <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+                    <line x1="1" y1="12" x2="3" y2="12"/>
+                    <line x1="21" y1="12" x2="23" y2="12"/>
+                    <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+                    <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+                `;
+            } else {
+                // Switch to dark mode
+                body.classList.remove('light');
+                body.classList.add('dark');
+                localStorage.setItem('theme', 'dark');
+                
+                // SVG change to Moon
+                icon.innerHTML = `
+                    <path id="moon-path" d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                `;
+            }
+        }
+
+        // Initialize Theme preference
+        const savedTheme = localStorage.getItem('theme') || 'dark';
+        if (savedTheme === 'light') {
+            document.body.classList.remove('dark');
+            document.body.classList.add('light');
+            document.getElementById('theme-icon').innerHTML = `
+                <circle cx="12" cy="12" r="5"/>
+                <line x1="12" y1="1" x2="12" y2="3"/>
+                <line x1="12" y1="21" x2="12" y2="23"/>
+                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+                <line x1="1" y1="12" x2="3" y2="12"/>
+                <line x1="21" y1="12" x2="23" y2="12"/>
+                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+            `;
+        }
+
+        // --- 3. GSAP ANIMATIONS & VIEW TRANSITIONS ---
+        let firstLoad = true;
+
+
+
+        function playOpeningEntrance() {
+            // Initial animation when website loads
+            gsap.from(".top-bar", { opacity: 0, y: -20, duration: 0.8, ease: "power3.out" });
+            gsap.from(".ambient-glow", { opacity: 0, scale: 0.8, duration: 1.5, ease: "power2.out" });
+        }
+
+        // Button Click Spring effect
+        function setupButtonFX() {
+            document.querySelectorAll('button').forEach(btn => {
+                btn.addEventListener('mousedown', () => {
+                    gsap.to(btn, { scale: 0.96, duration: 0.1 });
+                });
+                btn.addEventListener('mouseup', () => {
+                    gsap.to(btn, { scale: 1, duration: 0.1 });
+                });
+                btn.addEventListener('mouseleave', () => {
+                    gsap.to(btn, { scale: 1, duration: 0.15 });
+                });
+            });
+        }
+
+        // Animate shackle and status ring based on lock status
+        function animateLockState(state) {
+            const shackle = document.getElementById('lock-shackle');
+            const statusBox = document.querySelector('.status-box');
+            const pulseRing = document.querySelector('.lock-pulse-ring');
+            const lockSvg = document.querySelector('.lock-svg');
+            const statusEl = document.getElementById('lock-status');
+            
+            if (state === "LOCKED") {
+                // Locked State
+                gsap.to(shackle, { y: 0, rotation: 0, transformOrigin: "left bottom", duration: 0.6, ease: "bounce.out" });
+                gsap.to(statusBox, { borderColor: "rgba(34, 197, 94, 0.3)", backgroundColor: "rgba(34, 197, 94, 0.02)", duration: 0.4 });
+                gsap.to(pulseRing, { borderColor: "#22c55e", duration: 0.4 });
+                gsap.to(lockSvg, { color: "#22c55e", duration: 0.4 });
+                
+                statusEl.innerText = "Đã khóa an toàn";
+                statusEl.style.color = "#22c55e";
+            } else if (state === "UNLOCK") {
+                // Unlocked State
+                gsap.to(shackle, { y: -5, rotation: -22, transformOrigin: "right bottom", duration: 0.5, ease: "power2.out" });
+                gsap.to(statusBox, { borderColor: "rgba(249, 115, 22, 0.3)", backgroundColor: "rgba(249, 115, 22, 0.02)", duration: 0.4 });
+                gsap.to(pulseRing, { borderColor: "#f97316", duration: 0.4 });
+                gsap.to(lockSvg, { color: "#f97316", duration: 0.4 });
+                
+                statusEl.innerText = "ĐANG MỞ CỬA...";
+                statusEl.style.color = "#f97316";
+            } else if (state === "ADD_FINGER") {
+                // Add Finger State (Cyan/Blue pairing)
+                gsap.to(shackle, { y: -2, rotation: 10, transformOrigin: "left bottom", duration: 0.5, ease: "power1.inOut" });
+                gsap.to(statusBox, { borderColor: "rgba(0, 242, 254, 0.3)", backgroundColor: "rgba(0, 242, 254, 0.02)", duration: 0.4 });
+                gsap.to(pulseRing, { borderColor: "#00f2fe", duration: 0.4 });
+                gsap.to(lockSvg, { color: "#00f2fe", duration: 0.4 });
+                
+                statusEl.innerText = "CHỜ QUÉT VÂN TAY...";
+                statusEl.style.color = "#00f2fe";
+            }
+        }
+
+        // --- 4. LOGIC AUTH (Đăng nhập / Đăng xuất) ---
+        function register() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            if(!email || !password) {
+                document.getElementById('message').innerText = "Vui lòng điền đủ email và mật khẩu!";
+                return;
+            }
+            auth.createUserWithEmailAndPassword(email, password)
+                .catch(err => document.getElementById('message').innerText = "Lỗi: " + err.message);
+        }
+
         function login() {
             const email = document.getElementById('email').value;
             const password = document.getElementById('password').value;
+            if(!email || !password) {
+                document.getElementById('message').innerText = "Vui lòng điền đủ email và mật khẩu!";
+                return;
+            }
             auth.signInWithEmailAndPassword(email, password)
-                .catch((error) => {
-                    document.getElementById('error-msg').innerText = "Truy cập bị từ chối. Vui lòng kiểm tra lại.";
-                    document.getElementById('error-msg').style.display = 'block';
+                .catch(err => {
+                    document.getElementById('message').innerText = "Sai email hoặc mật khẩu!";
+                    gsap.fromTo("#auth-section", { x: -10 }, { x: 0, duration: 0.5, ease: "elastic.out(1, 0.3)" });
                 });
         }
 
-        function logout() { auth.signOut(); }
+        function logout() { 
+            auth.signOut(); 
+        }
+
+        let hasFirstCommandData = false;
 
         auth.onAuthStateChanged((user) => {
+            const authSec = document.getElementById('auth-section');
+            const dashSec = document.getElementById('dashboard-section');
+            const wrapper = document.getElementById('bento-wrapper');
+            const topBar = document.querySelector('.top-bar');
+            const connState = document.getElementById('connecting-state');
+            const dashGrid = document.getElementById('dashboard-grid');
+
             if (user) {
-                document.getElementById('auth-section').style.display = 'none';
-                document.getElementById('dashboard-section').style.display = 'block';
+                // Reset message error
+                document.getElementById('message').innerText = '';
+                
+                // Thiết lập PIN mặc định khi có user đăng nhập lần đầu
                 database.ref('Locks/' + DEVICE_ID + '/Passcode').once('value').then(snapshot => {
                     if(!snapshot.exists()) database.ref('Locks/' + DEVICE_ID).update({ Passcode: "1234", Command: "LOCKED" });
                 });
+
+                hasFirstCommandData = false; // Reset trạng thái kết nối
+
+                if (firstLoad) {
+                    authSec.style.display = 'none';
+                    topBar.style.display = 'none'; // Ẩn thanh top-bar khi đang chờ kết nối
+                    dashSec.style.display = 'block';
+                    connState.style.display = 'flex';
+                    dashGrid.style.display = 'none';
+                    
+                    gsap.from(connState, { opacity: 0, scale: 0.95, duration: 0.8, ease: "power3.out" });
+                    firstLoad = false;
+                } else {
+                    wrapper.classList.remove('dashboard-active');
+                    
+                    const tl = gsap.timeline({
+                        onComplete: () => {
+                            authSec.style.display = 'none';
+                            topBar.style.display = 'none';
+                            dashSec.style.display = 'block';
+                            connState.style.display = 'flex';
+                            dashGrid.style.display = 'none';
+                            
+                            gsap.fromTo(connState, 
+                                { opacity: 0, scale: 0.95 },
+                                { opacity: 1, scale: 1, duration: 0.6, ease: "power3.out" }
+                            );
+                        }
+                    });
+                    
+                    tl.to(authSec.querySelectorAll('.bento-card, h2, p, .form-group, button'), { opacity: 0, y: -20, duration: 0.4, stagger: 0.05, ease: "power3.in" });
+                    tl.to(topBar, { opacity: 0, y: -20, duration: 0.4, ease: "power3.in" }, 0);
+                }
+                
+                // Bắt đầu lắng nghe dữ liệu từ Firebase
+                listenToHistory();
+                listenToCommand();
             } else {
-                document.getElementById('auth-section').style.display = 'block';
-                document.getElementById('dashboard-section').style.display = 'none';
+                hasFirstCommandData = false;
+                
+                if (firstLoad) {
+                    wrapper.classList.remove('dashboard-active');
+                    authSec.style.display = 'block';
+                    dashSec.style.display = 'none';
+                    topBar.style.display = 'flex';
+                    
+                    gsap.from(authSec, { opacity: 0, y: 30, duration: 0.8, ease: "power3.out" });
+                    gsap.from(topBar, { opacity: 0, y: -20, duration: 0.8, ease: "power3.out" });
+                    firstLoad = false;
+                } else {
+                    wrapper.classList.remove('dashboard-active');
+                    
+                    const tl = gsap.timeline({
+                        onComplete: () => {
+                            dashSec.style.display = 'none';
+                            authSec.style.display = 'block';
+                            topBar.style.display = 'flex';
+                            
+                            gsap.fromTo([authSec.querySelectorAll('.bento-card, h2, p, .form-group, button'), topBar], 
+                                { opacity: 0, y: 20 },
+                                { opacity: 1, y: 0, duration: 0.6, stagger: 0.08, ease: "power3.out" }
+                            );
+                        }
+                    });
+                    
+                    // Kiểm tra xem đang ở màn hình loading hay dashboard để ẩn đi
+                    const visibleElements = dashGrid.style.display !== 'none' 
+                        ? dashGrid.querySelectorAll('.bento-card') 
+                        : connState;
+                        
+                    tl.to([visibleElements, topBar], { opacity: 0, y: -20, duration: 0.4, ease: "power3.in" });
+                }
             }
+            setTimeout(setupButtonFX, 100);
         });
 
-        // --- ACTION LOGIC ---
+        // --- 5. LOGIC ĐIỀU KHIỂN KHOÁ (DATABASE) ---
         function openDoor() {
-            database.ref('Locks/' + DEVICE_ID + '/Command').set("UNLOCK");
+            const btn = document.querySelector('.btn-open-door');
+            gsap.to(btn, { scale: 0.9, duration: 0.15, yoyo: true, repeat: 1 });
+            
+            database.ref('Locks/' + DEVICE_ID + '/Command').set("UNLOCK").then(() => {
+                showNotification("🔓 Đã phát lệnh mở cửa thành công!");
+            }).catch(err => {
+                console.error("Lỗi khi mở cửa:", err);
+                showNotification("❌ Lỗi: " + err.message, true);
+            });
         }
 
         function changePin() {
             const newPin = document.getElementById('new-pin').value;
             if (newPin.length === 4 && !isNaN(newPin)) {
                 database.ref('Locks/' + DEVICE_ID + '/Passcode').set(newPin).then(() => {
-                    alert("Cập nhật mật khẩu thành công!");
+                    showNotification("🔑 Cập nhật mật khẩu mới thành công!");
                     document.getElementById('new-pin').value = '';
+                }).catch(err => {
+                    console.error("Lỗi khi đổi PIN:", err);
+                    showNotification("❌ Lỗi: " + err.message, true);
                 });
-            } else { alert("Vui lòng nhập đúng 4 chữ số!"); }
+            } else {
+                showNotification("⚠️ Vui lòng nhập đúng 4 chữ số!", true);
+            }
         }
 
         function addFinger() {
             const id = document.getElementById('finger-id').value;
             if (id >= 1 && id <= 127) {
                 database.ref('Locks/' + DEVICE_ID + '/Command').set("ADD_FINGER_" + id).then(() => {
-                    alert("HỆ THỐNG ĐÃ SẴN SÀNG: Vui lòng ra trước cửa để quét vân tay!");
+                    showNotification("☝️ Hệ thống sẵn sàng! Vui lòng ra trước cửa quét vân tay.");
+                }).catch(err => {
+                    console.error("Lỗi khi thêm vân tay:", err);
+                    showNotification("❌ Lỗi: " + err.message, true);
                 });
-            } else { alert("ID phải từ 1 đến 127"); }
+            } else { 
+                showNotification("⚠️ ID phải từ 1 đến 127", true); 
+            }
         }
 
         function deleteFinger() {
             const id = document.getElementById('finger-id').value;
             if (id >= 1 && id <= 127) {
-                if(confirm("Xác nhận XÓA VĨNH VIỄN vân tay ID " + id + "?")) {
-                    database.ref('Locks/' + DEVICE_ID + '/Command').set("DEL_FINGER_" + id);
+                if (confirm("Xác nhận XÓA VĨNH VIỄN vân tay ID " + id + "?")) {
+                    database.ref('Locks/' + DEVICE_ID + '/Command').set("DEL_FINGER_" + id).then(() => {
+                        showNotification("🗑️ Đã phát lệnh xóa vân tay ID " + id);
+                    }).catch(err => {
+                        console.error("Lỗi khi xóa vân tay:", err);
+                        showNotification("❌ Lỗi: " + err.message, true);
+                    });
                 }
-            } else { alert("ID phải từ 1 đến 127"); }
+            } else { 
+                showNotification("⚠️ ID phải từ 1 đến 127", true); 
+            }
         }
 
-        // --- REAL-TIME LISTENERS ---
-        database.ref('Locks/' + DEVICE_ID + '/Command').on('value', (snapshot) => {
-            const status = snapshot.val();
-            const statusEl = document.getElementById('lock-status');
-            
-            if (status === "UNLOCK") {
-                statusEl.innerText = "ĐANG MỞ...";
-                statusEl.style.color = "var(--warning)";
-                statusEl.style.textShadow = "0 0 10px rgba(245, 158, 11, 0.4)";
-            } else if (status === "LOCKED" || status === "IDLE") {
-                statusEl.innerText = "ĐÃ KHÓA AN TOÀN";
-                statusEl.style.color = "var(--success)";
-                statusEl.style.textShadow = "0 0 10px rgba(16, 185, 129, 0.4)";
-            } else if (status && status.startsWith("ADD_FINGER")) {
-                statusEl.innerText = "CHỜ QUÉT VÂN TAY...";
-                statusEl.style.color = "var(--primary-cyan)";
-                statusEl.style.textShadow = "0 0 10px rgba(0, 242, 254, 0.4)";
-            }
-        });
+        // LẮNG NGHE TRẠNG THÁI REAL-TIME VÀ TRẠNG THÁI KẾT NỐI
+        let commandListenerActive = false;
+        function listenToCommand() {
+            if (commandListenerActive) return;
+            commandListenerActive = true;
 
-        database.ref('Locks/' + DEVICE_ID + '/History').limitToLast(30).on('value', (snapshot) => {
-            const historyDiv = document.getElementById('history-log');
-            historyDiv.innerHTML = ""; 
-            
-            if (snapshot.exists()) {
-                const logs = [];
-                snapshot.forEach((child) => { logs.push(child.val()); });
+            database.ref('Locks/' + DEVICE_ID + '/Command').on('value', (snapshot) => {
+                const status = snapshot.val();
                 
-                logs.reverse().forEach(logItem => {
-                    const parts = logItem.split(" | ");
-                    const timePart = parts[0] ? parts[0] : "";
-                    const actionPart = parts[1] ? parts[1] : logItem;
+                // Cập nhật giao diện theo trạng thái khóa
+                if (status === "UNLOCK") {
+                    animateLockState("UNLOCK");
+                } else if (status && status.startsWith("ADD_FINGER")) {
+                    animateLockState("ADD_FINGER");
+                } else {
+                    animateLockState("LOCKED");
+                }
 
-                    const p = document.createElement('div');
-                    p.className = 'log-item';
+                // Nếu là lần đầu nhận được lệnh (tức là đã kết nối xong)
+                if (!hasFirstCommandData) {
+                    hasFirstCommandData = true;
                     
-                    const timeSpan = document.createElement('span');
-                    timeSpan.className = 'log-time';
-                    timeSpan.innerText = "> " + timePart;
-
-                    const actionSpan = document.createElement('span');
-                    actionSpan.innerText = actionPart;
-
-                    if(parts.length > 1) {
-                        p.appendChild(timeSpan);
-                        p.appendChild(actionSpan);
-                    } else {
-                        p.innerText = "> " + logItem;
-                    }
+                    const connState = document.getElementById('connecting-state');
+                    const dashGrid = document.getElementById('dashboard-grid');
+                    const topBar = document.querySelector('.top-bar');
+                    const wrapper = document.getElementById('bento-wrapper');
                     
-                    historyDiv.appendChild(p);
+                    wrapper.classList.add('dashboard-active');
+                    
+                    const tl = gsap.timeline({
+                        onComplete: () => {
+                            connState.style.display = 'none';
+                            dashGrid.style.display = 'grid';
+                            topBar.style.display = 'flex';
+                            
+                            // Animate các thành phần dashboard xuất hiện
+                            gsap.fromTo(topBar, { opacity: 0, y: -20 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" });
+                            gsap.fromTo(dashGrid.querySelectorAll('.bento-card'), 
+                                { opacity: 0, y: 30, scale: 0.98 },
+                                { opacity: 1, y: 0, scale: 1, duration: 0.6, stagger: 0.08, ease: "power3.out" }
+                            );
+                        }
+                    });
+                    
+                    tl.to(connState, { opacity: 0, scale: 0.95, duration: 0.4, ease: "power3.in" });
+                }
+            });
+
+            // Lắng nghe trạng thái mất mạng/mất kết nối của Firebase
+            database.ref(".info/connected").on("value", (snap) => {
+                if (snap.val() === false && hasFirstCommandData) {
+                    hasFirstCommandData = false;
+                    
+                    const connState = document.getElementById('connecting-state');
+                    const dashGrid = document.getElementById('dashboard-grid');
+                    const topBar = document.querySelector('.top-bar');
+                    const wrapper = document.getElementById('bento-wrapper');
+                    
+                    wrapper.classList.remove('dashboard-active');
+                    
+                    const tl = gsap.timeline({
+                        onComplete: () => {
+                            dashGrid.style.display = 'none';
+                            topBar.style.display = 'none';
+                            connState.style.display = 'flex';
+                            
+                            gsap.fromTo(connState, 
+                                { opacity: 0, scale: 0.95 },
+                                { opacity: 1, scale: 1, duration: 0.5, ease: "power3.out" }
+                            );
+                        }
+                    });
+                    
+                    tl.to([dashGrid.querySelectorAll('.bento-card'), topBar], { opacity: 0, y: -20, duration: 0.4, ease: "power3.in" });
+                }
+            });
+        }
+
+        // LẮNG NGHE LỊCH SỬ HOẠT ĐỘNG THỜI GIAN THỰC
+        let historyListenerActive = false;
+        function listenToHistory() {
+            if (historyListenerActive) return;
+            historyListenerActive = true;
+            
+            database.ref('Locks/' + DEVICE_ID + '/History').limitToLast(10).on('value', (snapshot) => {
+                const historyList = document.getElementById('history-list');
+                if (!historyList) return;
+                historyList.innerHTML = '';
+                
+                const entries = [];
+                snapshot.forEach(childSnapshot => {
+                    entries.unshift({
+                        key: childSnapshot.key,
+                        val: childSnapshot.val()
+                    }); // Hiển thị mới nhất lên đầu
                 });
-            } else {
-                historyDiv.innerHTML = "<div class='log-item'>[ System Empty ] Chưa có dữ liệu.</div>";
-            }
+                
+                if (entries.length === 0) {
+                    historyList.innerHTML = '<li class="history-item empty">Chưa có lịch sử hoạt động</li>';
+                    return;
+                }
+
+                entries.forEach((item, index) => {
+                    const entry = item.val;
+                    const li = document.createElement('li');
+                    li.className = 'history-item';
+                    li.style.opacity = 0; // Để GSAP animate
+                    
+                    if (entry.includes('|')) {
+                        const parts = entry.split('|');
+                        const timePart = parts[0].trim();
+                        const actionPart = parts[1].trim();
+                        li.innerHTML = `
+                            <span class="history-time">${timePart}</span>
+                            <span class="history-action">${actionPart}</span>
+                        `;
+                    } else {
+                        li.innerText = entry;
+                    }
+                    historyList.appendChild(li);
+                });
+
+                // Animate các phần tử lịch sử xuất hiện mượt mà
+                gsap.to(historyList.querySelectorAll('.history-item'), {
+                    opacity: 1,
+                    y: 0,
+                    stagger: 0.05,
+                    duration: 0.4,
+                    ease: "power2.out"
+                });
+            });
+        }
+
+        // Helper Notification
+        function showNotification(text, isError = false) {
+            const notif = document.createElement('div');
+            notif.style.position = 'fixed';
+            notif.style.bottom = '20px';
+            notif.style.right = '20px';
+            notif.style.padding = '14px 24px';
+            notif.style.borderRadius = '8px';
+            notif.style.background = isError ? 'rgba(220, 53, 69, 0.95)' : 'var(--card-bg)';
+            notif.style.border = isError ? '1px solid #dc3545' : 'var(--card-border)';
+            notif.style.color = isError ? '#ffffff' : 'var(--text-gold)';
+            notif.style.boxShadow = '0 10px 30px rgba(0,0,0,0.3)';
+            notif.style.fontSize = '14px';
+            notif.style.fontWeight = '500';
+            notif.style.zIndex = '9999';
+            notif.style.backdropFilter = 'blur(10px)';
+            notif.innerText = text;
+            
+            document.body.appendChild(notif);
+            
+            gsap.fromTo(notif, { y: 50, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: "power3.out" });
+            
+            gsap.to(notif, { 
+                y: -20, 
+                opacity: 0, 
+                delay: 3, 
+                duration: 0.5, 
+                ease: "power3.in",
+                onComplete: () => notif.remove() 
+            });
+        }
+
+        // On document ready
+        window.addEventListener('DOMContentLoaded', () => {
+            playOpeningEntrance();
+            setTimeout(setupButtonFX, 200);
         });
     </script>
 </body>
