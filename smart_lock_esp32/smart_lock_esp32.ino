@@ -46,7 +46,7 @@ HardwareSerial mySerial(2);
 Adafruit_Fingerprint finger = Adafruit_Fingerprint(&mySerial);
 
 // ĐÃ THAY ĐỔI: Chuyển sang GPIO 18 an toàn để tránh lỗi boot mạch của GPIO 5
-#define RELAY_PIN 18 
+#define RELAY_PIN 18
 
 // ==========================================
 // 3. ĐỊNH NGHĨA MÁY TRẠNG THÁI (FSM)
@@ -298,7 +298,7 @@ void streamTimeoutCallback(bool timeout) {}
 void setup() {
   Serial.begin(115200);
 
-  pinMode(RELAY_PIN, OUTPUT);
+  pinMode(RELAY_PIN, OUTPUT_OPEN_DRAIN);
   digitalWrite(RELAY_PIN, HIGH); 
 
   if(!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) { for(;;); }
@@ -386,6 +386,10 @@ void setup() {
 // 7. VÒNG LẶP LOOP TRỰC GIAO (MÁY TRẠNG THÁI CHÍNH)
 // ==========================================
 void loop() {
+
+  // unsigned long t0 = millis();
+  // // giữ nguyên toàn bộ code cũ, bật lại 3 hàm vân tay
+  // Serial.println(currentState);
   // Cập nhật ngầm các tác vụ giữ kết nối mạng của Firebase
   if (!isOfflineMode && Firebase.ready()) {
     // Luôn giữ luồng Firebase chạy ở nền để nhận sự kiện tức thì
@@ -433,9 +437,15 @@ void loop() {
   }
 
   // Quản lý các tiến trình vân tay nền không chặn
+  // Serial.println("before enroll");
   handleNonBlockingEnroll();
+  // Serial.println("after enroll");
+  // Serial.println("before del");
   handleFingerprintDeletion();
+  // Serial.println("after del");
+  // Serial.println("before check");
   checkFingerprint();
+  // Serial.println("after check");
 
   // ----------------------------------------------------
   // XỬ LÝ KHỐI BÀN PHÍM TẠI CHỖ (LOCAL KEYPAD INTERACTION)
@@ -455,10 +465,11 @@ void loop() {
       if (inputPassword.length() == 4) {
         if (inputPassword == masterPassword) {
           startOpenDoor("Mo khoa bang Keypad (PIN)");
-        } else {
+        } else {  
           requestMessageScreen("WRONG PIN", 2000);
         }
       }
-    }
+    } 
   }
+  // Serial.println("finger: " + String(millis() - t0));     
 }
