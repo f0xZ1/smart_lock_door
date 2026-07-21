@@ -342,7 +342,7 @@ void setup() {
 
     fbdo.setBSSLBufferSize(8192, 2048);
     stream.setBSSLBufferSize(8192, 2048);
-    fbdo.setResponseSize(4096);
+    fbdo.setResponseSize(2048);
 
     config.api_key = API_KEY;
     config.database_url = DATABASE_URL;
